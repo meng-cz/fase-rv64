@@ -178,8 +178,12 @@ void AtomicSMPCores::flush_tlb_all(uint32_t cpu_id) {
 void AtomicSMPCores::flush_tlb_asid(uint32_t cpu_id, AsidT asid) {
     flush_tlb_all(cpu_id);
 }
+static uint64_t tlb_key(VPageIndexT vpn, AsidT asid) {
+    return (vpn << 16) | asid;
+}
+
 void AtomicSMPCores::flush_tlb_vpgidx(uint32_t cpu_id, VPageIndexT vpn, AsidT asid) {
-    cores[cpu_id].tlb.erase((vpn << 12) | (asid & 0xffffUL));
+    cores[cpu_id].tlb.erase(tlb_key(vpn, asid));
     LOG_RUNTIME("Flush(0x%lx, %d)", vpn, asid);
 }
 
@@ -314,7 +318,7 @@ bool AtomicSMPCores::_page_trans_and_check(uint32_t id, VirtAddrT vaddr, uint32_
     CoreState &core = cores[id];
     auto &tlb = core.tlb;
 
-    uint64_t vidx = (((vaddr & (~0xfffUL)) << 4) | (core.asid & 0xffffUL));
+    uint64_t vidx = tlb_key(addr_to_page_index(vaddr), core.asid);
     auto iter = tlb.find(vidx);
     uint64_t pte = 0;
     if(iter != tlb.end()) {

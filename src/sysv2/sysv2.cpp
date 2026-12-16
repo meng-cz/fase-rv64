@@ -568,6 +568,8 @@ void SMPSystemV2::_perform_target_pagecpy(uint32_t cpu_id, TgtPgCpy &cp) {
 }
 
 void SMPSystemV2::wake_up_wait_threads(int64_t tid, int64_t tgid, int64_t parent_tid, int32_t status) {
+    // wait4 reports a normal exit code in bits 8..15, including deferred waits.
+    status = (status & 0xff) << 8;
     for(auto iter = wait4_wait_threads.begin(); iter != wait4_wait_threads.end(); iter++) {
         auto &wt = *iter;
         if(parent_tid != wt.thread->tid) continue;
@@ -1218,7 +1220,7 @@ SYSCALL_DEFINE_V2(56, openat) {
     FileDescriptor * newfd = new FileDescriptor;
     newfd->host_fd = ret;
     newfd->path = string(buf);
-    newfd->ref_cnt ++;
+    newfd->ref_cnt = 1;
     newfd->usr_seek = 0;
 
     struct stat64 s;
@@ -1385,12 +1387,15 @@ SYSCALL_DEFINE_V2(64, write) {
         ECALL_RET(-EFAULT, pc+4);
     }
 
-    lseek64(fd->host_fd, fd->usr_seek, SEEK_SET);
+    // Standard streams share their file position with the simulator log.
+    if (fd->host_fd == STDOUT_FILENO) fflush(stdout);
+    if (fd->host_fd == STDERR_FILENO) fflush(stderr);
+    if (fd->host_fd > STDERR_FILENO) lseek64(fd->host_fd, fd->usr_seek, SEEK_SET);
     int64_t ret = write(fd->host_fd, buf, count);
-    fd->usr_seek = lseek64(fd->host_fd, 0, SEEK_CUR);
-
-    if(ret < 0) {
+    if (ret < 0) {
         ret = -errno;
+    } else if (fd->host_fd > STDERR_FILENO) {
+        fd->usr_seek = lseek64(fd->host_fd, 0, SEEK_CUR);
     }
 
     delete[] buf;
@@ -1893,6 +1898,7 @@ SYSCALL_DEFINE_V2(98, futex) {
             if(!futex_wait_thread_pop(paddr, futex_mask, &buf)) {
                 break;
             }
+            buf.thread->context_stack.back()[ireg_index_of("a0")] = 0;
             insert_ready_thread_and_execute(buf.thread, buf.last_cpu_id);
         }
         sch_lock.unlock();

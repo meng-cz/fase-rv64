@@ -92,7 +92,7 @@ PageTable4K::PageTable4K(PageTable4K * forked_pt, vector<std::pair<VPageIndexT, 
     
                 for(uint64_t i = 0; i < PAGE_LEN_BYTE/8; i++) {
                     PTET &parent_pte = parent_p0->content[i];
-                    if(!(parent_pte & PTE_V)) continue;
+                    if(!(parent_pte & PTE_V) || (parent_pte & PTE_NALLOC)) continue;
 
                     ppman->reuse(parent_pte >> 10);
 

@@ -1,20 +1,4 @@
-
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
-#include <assert.h>
-#include <string.h>
-
-void load_array(const char *filename, int *buf, int num) {
-    FILE *fp = fopen(filename, "r");
-    char line[256];
-    for(int i = 0; i < num; i++) {
-        assert(!feof(fp));
-        assert(fgets(line, 256, fp));
-        buf[i] = atoi(line);
-    }
-    fclose(fp);
-}
+#include "vecadd.h"
 
 int main(int argc, char* argv[]) {
 
@@ -26,14 +10,13 @@ int main(int argc, char* argv[]) {
     printf("Start: %s %s\n", argv[0], argv[1]);
     fflush(stdout);
 
-    srand(time(0));
+    int sz = positive_count(argv[1], 1 << 26);
+    int *a = (int*)malloc(sizeof(int) * sz);
+    int *b = (int*)malloc(sizeof(int) * sz);
+    int *c = (int*)malloc(sizeof(int) * sz);
+    int *ic = (int*)malloc(sizeof(int) * sz);
 
-    int sz = atoi(argv[1]);
-    int *a = (int*)malloc(sizeof(float) * sz);
-    int *b = (int*)malloc(sizeof(float) * sz);
-    int *c = (int*)malloc(sizeof(float) * sz);
-    int *ic = (int*)malloc(sizeof(float) * sz);
-
+    CHECK(a && b && c && ic);
     printf("Init...\n");
     fflush(stdout);
 
@@ -48,28 +31,11 @@ int main(int argc, char* argv[]) {
         c[i] = a[i] + b[i];
     }
 
-    printf("Check...\n");
-    fflush(stdout);
+    check_array(c, ic, sz);
 
-    // FILE *fp = fopen("out.txt", "w");
-    // char buf[256];
-    // for(int i = 0; i < sz; i++) {
-    //     sprintf(buf, "%d\n", c[i]);
-    //     fwrite(buf, 1, strlen(buf), fp);
-    // }
-    // fclose(fp);
-
-    int succ = 1;
-    for(int i = 0; i < 10; i++) {
-        int index = rand() % sz;
-        if(c[index] != ic[index]) {
-            printf("%d: required %d, real %d\n", index, ic[index], c[index]);
-            succ = 0;
-        }
-    }
-
-    if(succ) printf("Success!!\n");
-    else printf("Check Failed!!\n");
-
+    free(a);
+    free(b);
+    free(c);
+    free(ic);
     return 0;
-} 
+}

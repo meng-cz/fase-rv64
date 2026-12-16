@@ -23,29 +23,14 @@ ThreadV2::ThreadV2(
     this->fdtable = make_shared<unordered_map<int32_t, FileDescriptor*>>();
     this->alloc_fd = make_shared<int32_t>(3); 
     
-    FileDescriptor * fd0 = new FileDescriptor;
-    fd0->host_fd = 0;
-    fd0->path = string("stdin");
-    fd0->ref_cnt = 100;
-    fd0->usr_seek = 0;
-    fd0->st_size = 0;
-    this->fdtable->emplace(0, fd0);
-    
-    FileDescriptor * fd1 = new FileDescriptor;
-    fd0->host_fd = 1;
-    fd0->path = string("stdout");
-    fd0->ref_cnt = 100;
-    fd0->usr_seek = 0;
-    fd0->st_size = 0;
-    this->fdtable->emplace(1, fd1);
-    
-    FileDescriptor * fd2 = new FileDescriptor;
-    fd0->host_fd = 2;
-    fd0->path = string("stderr");
-    fd0->ref_cnt = 100;
-    fd0->usr_seek = 0;
-    fd0->st_size = 0;
-    this->fdtable->emplace(2, fd0);
+    const char *names[] = {"stdin", "stdout", "stderr"};
+    for (int fd = 0; fd < 3; ++fd) {
+        auto *file = new FileDescriptor{};
+        file->host_fd = fd;
+        file->path = names[fd];
+        file->ref_cnt = 100;
+        fdtable->emplace(fd, file);
+    }
 
     this->sig_actions = std::make_shared<std::unordered_map<int32_t, KernelSigaction>>();
     this->sig_proc_mask = std::make_shared<TgtSigsetT>();

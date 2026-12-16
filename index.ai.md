@@ -112,6 +112,7 @@
 **主要函数**
 - `AtomicSMPCores::next(...)` 检查各核待处理事件，逐周期推进未停机的核，遇到需上报的事件或全部停机时返回。
 - `_on_cur_simcore(...)` 完成单核取指、解码、执行、访存和写回，记录异常原因及参数。
+- `tlb_key(...)` 将虚拟页号与 ASID 组合为索引，供地址转换和 `flush_tlb_vpgidx(...)` 按页刷新时共用。
 - `_page_trans_and_check(...)` 查找 TLB，未命中时按 `vm_is_sv48` 配置遍历 Sv39 或 Sv48 页表，检查访问权限并拼接物理地址。
 - `process_frames(...)` 将批量 HTP 请求分派给本地处理器控制、寄存器和物理内存操作，回填读取结果。
 - `dump_core(...)` 输出处理器状态，供仿真异常诊断使用。
@@ -445,7 +446,7 @@
 **文件功能** 在宿主侧维护目标机的多级页表，记录需要同步到目标物理内存的写入，并管理物理页引用计数。
 
 **主要函数**
-- `PageTable4K::PageTable4K(...)` 创建 Sv39 或 Sv48 页表。从父页表构造子页表时，保留共享区间的写权限，将其余可写页在父子页表中都标记为写时复制。
+- `PageTable4K::PageTable4K(...)` 创建 Sv39 或 Sv48 页表。从父页表构造子页表时，仅为已分配的物理页增加引用，保留共享区间的写权限，将其余可写页在父子页表中都标记为写时复制。
 - `pt_get(...)` 按虚拟页号逐级查找叶子页表项，可同时返回该表项在目标物理内存中的地址。
 - `pt_insert(...)`、`pt_update(...)`、`pt_erase(...)` 增删改页表项，并将对应的目标内存更新追加到写入列表。
 - `PhysPageAllocatorV2::alloc()` 分配物理页，`reuse(...)` 增加引用，`free(...)` 在最后一个引用释放后回收页面。
@@ -491,6 +492,7 @@
 - `_push_context_stack(...)`、`_pop_context_and_execute(...)` 保存和恢复寄存器上下文，`switch_next_thread_and_execute(...)` 处理线程退出、主动让出和等待时的切换。
 - `insert_ready_thread_and_execute(...)` 重新调度就绪线程，`poll_wait_thread_function(...)`、`blkread_wait_thread_function(...)` 等处理宿主侧阻塞等待。
 - `_memcpy_to_target(...)`、`_memcpy_from_target(...)` 在宿主和目标地址空间之间复制数据，`target_memops_to_htp_frame(...)` 将写入和整页复制列表转换成 HTP 帧。
+- `wake_up_wait_threads(...)` 将正常退出码编码为 `wait4` 状态，唤醒等待者或暂存退出记录，供 `try_wait(...)` 查询。
 - `_page_fault_rx(...)` 处理取指和读缺页，`_page_fault_w(...)` 处理写缺页。修复映射后请求刷新 TLB，并返回原 PC 以重试指令。
 
 ## src/sysv2/sysv2.h

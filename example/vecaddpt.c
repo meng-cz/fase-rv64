@@ -1,21 +1,5 @@
-
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
-#include <assert.h>
-#include <string.h>
+#include "vecadd.h"
 #include <pthread.h>
-
-void load_array(const char *filename, int *buf, int num) {
-    FILE *fp = fopen(filename, "r");
-    char line[256];
-    for(int i = 0; i < num; i++) {
-        assert(!feof(fp));
-        assert(fgets(line, 256, fp));
-        buf[i] = atoi(line);
-    }
-    fclose(fp);
-}
 
 struct ThreadParam {
     int *a, *b, *c;
@@ -36,20 +20,19 @@ void *thread_func(void *param) {
 
 int main(int argc, char* argv[]) {
 
-    if(argc < 5) {
+    if(argc < 6) {
         printf("Usage: %s thnum num a.txt b.txt c.txt\n", argv[0]);
         return -1;
     }
 
-    srand(time(0));
+    int tn = positive_count(argv[1], 128);
+    int sz = positive_count(argv[2], 1 << 26);
+    int *a = (int*)malloc(sizeof(int) * sz);
+    int *b = (int*)malloc(sizeof(int) * sz);
+    int *c = (int*)malloc(sizeof(int) * sz);
+    int *ic = (int*)malloc(sizeof(int) * sz);
 
-    int tn = atoi(argv[1]);
-    int sz = atoi(argv[2]);
-    int *a = (int*)malloc(sizeof(float) * sz);
-    int *b = (int*)malloc(sizeof(float) * sz);
-    int *c = (int*)malloc(sizeof(float) * sz);
-    int *ic = (int*)malloc(sizeof(float) * sz);
-
+    CHECK(a && b && c && ic);
     printf("Init...\n");
     fflush(stdout);
 
@@ -63,6 +46,7 @@ int main(int argc, char* argv[]) {
     pthread_t *ths = (pthread_t*)malloc(sizeof(pthread_t) * tn);
     struct ThreadParam *tp = (struct ThreadParam *)malloc(sizeof(struct ThreadParam) * tn);
 
+    CHECK(ths && tp);
     int cur = 0;
     int step = CEIL_DIV(sz, tn);
     for(int i = 0; i < tn; i++) {
@@ -72,33 +56,21 @@ int main(int argc, char* argv[]) {
         tp[i].c = c + cur;
         tp[i].sz = step;
         cur += step;
-        assert(0 == pthread_create(ths + i, 0, thread_func, tp + i));
+        CHECK(0 == pthread_create(ths + i, 0, thread_func, tp + i));
     }
     
     for(int i = 0; i < tn; i++) {
-        assert(0 == pthread_join(ths[i], 0));
+        CHECK(0 == pthread_join(ths[i], 0));
     }
 
-    printf("Check...\n");
-    fflush(stdout);
-
-    int succ = 1;
-    for(int i = 0; i < 10; i++) {
-        int index = rand() % sz;
-        if(c[index] != ic[index]) {
-            printf("%d: required %d, real %d\n", index, ic[index], c[index]);
-            succ = 0;
-        }
-    }
-
-    if(succ) printf("Success!!\n");
-    else printf("Check Failed!!\n");
+    check_array(c, ic, sz);
 
     free(ths);
     free(tp);
     free(a);
     free(b);
     free(c);
+    free(ic);
 
     return 0;
-} 
+}

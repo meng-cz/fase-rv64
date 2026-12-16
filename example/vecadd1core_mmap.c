@@ -1,9 +1,4 @@
-
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
-#include <assert.h>
-#include <string.h>
+#include "vecadd.h"
 #include <fcntl.h>
 
 #include <sys/mman.h>
@@ -18,22 +13,27 @@ int main(int argc, char* argv[]) {
     printf("Start: %s %s\n", argv[0], argv[1]);
     fflush(stdout);
 
-    srand(time(0));
+    int sz = positive_count(argv[1], 1 << 26);
+    int *c = (int*)malloc(sizeof(int) * sz);
 
-    int sz = atoi(argv[1]);
-    int *c = (int*)malloc(sizeof(float) * sz);
-
+    CHECK(c);
     printf("Init...\n");
     fflush(stdout);
 
     FILE *fpa = fopen(argv[2], "r");
+    CHECK(fpa);
     int *a = (int*) mmap (0, sz * sizeof(int), PROT_READ, MAP_PRIVATE, fileno(fpa), 0);
+    CHECK(a != MAP_FAILED);
     fclose(fpa);
     FILE *fpb = fopen(argv[3], "r");
+    CHECK(fpb);
     int *b = (int*) mmap (0, sz * sizeof(int), PROT_READ, MAP_PRIVATE, fileno(fpb), 0);
+    CHECK(b != MAP_FAILED);
     fclose(fpb);
     FILE *fpc = fopen(argv[4], "r");
+    CHECK(fpc);
     int *ic = (int*) mmap (0, sz * sizeof(int), PROT_READ, MAP_PRIVATE, fileno(fpc), 0);
+    CHECK(ic != MAP_FAILED);
     fclose(fpc);
 
     printf("Start...\n");
@@ -43,28 +43,7 @@ int main(int argc, char* argv[]) {
         c[i] = a[i] + b[i];
     }
 
-    printf("Check...\n");
-    fflush(stdout);
-
-    // FILE *fp = fopen("out.txt", "w");
-    // char buf[256];
-    // for(int i = 0; i < sz; i++) {
-    //     sprintf(buf, "%d\n", c[i]);
-    //     fwrite(buf, 1, strlen(buf), fp);
-    // }
-    // fclose(fp);
-
-    int succ = 1;
-    for(int i = 0; i < 10; i++) {
-        int index = rand() % sz;
-        if(c[index] != ic[index]) {
-            printf("%d: required %d, real %d\n", index, ic[index], c[index]);
-            succ = 0;
-        }
-    }
-
-    if(succ) printf("Success!!\n");
-    else printf("Check Failed!!\n");
+    check_array(c, ic, sz);
 
     munmap(a, sz * sizeof(int));
     munmap(b, sz * sizeof(int));
@@ -72,4 +51,4 @@ int main(int argc, char* argv[]) {
     free(c);
 
     return 0;
-} 
+}

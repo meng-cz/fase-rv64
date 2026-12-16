@@ -32,6 +32,9 @@ ThreadPageTableV2::~ThreadPageTableV2() {
 ThreadPageTableV2::ThreadPageTableV2(ThreadPageTableV2 *parent, TgtMemSetList *stlist) {
     
     this->ppman = parent->ppman;
+    MIN_MMAP_VADDR = parent->MIN_MMAP_VADDR;
+    MAX_MMAP_VADDR = parent->MAX_MMAP_VADDR;
+    MAX_VADDR = parent->MAX_VADDR;
 
     vector<std::pair<VPageIndexT, VPageIndexT>> shared_interval;
 
@@ -338,7 +341,7 @@ void ThreadPageTableV2::apply_cow(VirtAddrT addr, TgtMemSetList *stlist, vector<
                     if(vseg->fd->host_fd) { // Host_fd is 0 for shm fake file
                         auto &st = stlist->back();
                         st.multivalue.assign(PAGE_LEN_BYTE/8, 0);
-                        lseek64(vseg->fd->host_fd, vpn_in_file + PAGE_LEN_BYTE, SEEK_SET);
+                        lseek64(vseg->fd->host_fd, vpn_in_file * PAGE_LEN_BYTE, SEEK_SET);
                         if(read(vseg->fd->host_fd, st.multivalue.data(), PAGE_LEN_BYTE) < 0) {
                             printf("Warnning: Read host file %d failed\n", vseg->fd->host_fd);
                         }

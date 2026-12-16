@@ -1,47 +1,33 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
-#include <assert.h>
-#include <string.h>
+#include "check.h"
 #include <pthread.h>
+#include <stdint.h>
 
-pthread_mutex_t mutex;
-unsigned int current;
+static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+static unsigned current;
+static int rounds;
 
-#define LOOP_COUNT  (10)
-
-void *thread_func(void* param) {
-    int id = (unsigned long)param;
-    for(int i = 0; i < LOOP_COUNT; i++) {
-        pthread_mutex_lock(&mutex);
-        unsigned int n = current;
-        current ++;
-        printf("Thread %d: %d\n", id, n);
-        pthread_mutex_unlock(&mutex);
+static void *thread_func(void *arg) {
+    int id = (uintptr_t)arg;
+    for (int i = 0; i < rounds; ++i) {
+        CHECK(pthread_mutex_lock(&mutex) == 0);
+        printf("Thread %d: %u\n", id, current++);
+        CHECK(pthread_mutex_unlock(&mutex) == 0);
     }
-    return 0;
+    return NULL;
 }
 
-int main(int argc, char* argv[]) {
-    if(argc < 2) {
-        printf("Usage: %s thread_num\n", argv[0]);
-        exit(-1);
-    }
-    int thread_num = atoi(argv[1]);
-    pthread_t *ths = (pthread_t*)malloc(sizeof(pthread_t) * thread_num);
-    pthread_mutex_init(&mutex, NULL);
-    current = 0;
-
-    for(int i = 0; i < thread_num; i++) {
-        pthread_create(ths + i, NULL, thread_func, (void*)((long)i));
-    }
-
-    for(int i = 0; i < thread_num; i++) {
-        pthread_join(ths[i], NULL);
-    }
-
-    free(ths);
-    pthread_mutex_destroy(&mutex);
-
+int main(int argc, char **argv) {
+    CHECK(argc == 2 || argc == 3);
+    CHECK(setvbuf(stdout, NULL, _IOLBF, 0) == 0);
+    int count = positive_count(argv[1], 128);
+    rounds = argc == 3 ? positive_count(argv[2], 100000) : 10;
+    pthread_t threads[128];
+    for (uintptr_t i = 0; i < count; ++i)
+        CHECK(pthread_create(&threads[i], NULL, thread_func, (void *)i) == 0);
+    for (int i = 0; i < count; ++i)
+        CHECK(pthread_join(threads[i], NULL) == 0);
+    CHECK(pthread_mutex_destroy(&mutex) == 0);
+    CHECK(current == (unsigned)(count * rounds));
+    printf("PASS mutex count=%u\n", current);
     return 0;
 }

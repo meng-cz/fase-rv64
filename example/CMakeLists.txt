@@ -1,7 +1,7 @@
 
 enable_language(C ASM)
 
-if($ENV{CROSS_COMPILE})
+if(NOT "$ENV{CROSS_COMPILE}" STREQUAL "")
     set(CMAKE_CXX_COMPILER $ENV{CROSS_COMPILE}g++)
     set(CMAKE_C_COMPILER $ENV{CROSS_COMPILE}gcc)
     set(CMAKE_ASM_COMPILER $ENV{CROSS_COMPILE}gcc)
@@ -23,3 +23,13 @@ add_executable(vecadd1core_mmap.riscv vecadd1core_mmap.c)
 add_executable(vecaddpt.riscv vecaddpt.c)
 add_executable(vecaddfork.riscv vecaddfork.c)
 add_executable(mutex_test.riscv mutex_test.c)
+
+add_executable(smp_atomic.riscv smp_atomic.c)
+add_executable(smp_futex.riscv smp_futex.c)
+add_executable(smp_fork.riscv smp_fork.c)
+add_executable(smp_mmap.riscv smp_mmap.c)
+add_executable(smp_stencil.riscv smp_stencil.c)
+
+foreach(program vecaddpt mutex_test smp_atomic smp_futex smp_mmap smp_stencil)
+    target_link_libraries(${program}.riscv PRIVATE -pthread)
+endforeach()
