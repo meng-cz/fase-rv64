@@ -1,0 +1,39 @@
+#include <cstdio>
+#include <cstdlib>
+#include <unordered_map>
+
+TOP("Top.vul");
+QUERY(finished, bool);
+QUERY(all_user, bool);
+QUERY(all_machine, bool);
+
+GLOBAL() {
+    bool pulse = false;
+    std::unordered_map<uint64_t, CacheLine> memory;
+    uint64_t pte(uint64_t addr) {
+        return (memory[addr & ~63ULL] >> (8*(addr & 63))).to<uint64_t>();
+    }
+}
+
+SERVICE(backing_read, ARG(uint64_t) base, RESP(CacheLine) data) { data = memory[base]; }
+SERVICE(backing_write, ARG(uint64_t) base, ARG(CacheLine) data) { memory[base] = data; }
+SERVICE(device, ARG(CacheAccess) op, RESP(uint64_t) value) { std::abort(); }
+SERVICE(test_irq, dims=[FASE_HARTS], RESP(bool) level) { level = pulse; }
+SERVICE(ipte, dims=[FASE_HARTS], ARG(uint64_t) addr, RESP(uint64_t) data) { data = pte(addr); }
+SERVICE(dpte, dims=[FASE_HARTS], ARG(uint64_t) addr, RESP(uint64_t) data) { data = pte(addr); }
+
+SIMULATION() {
+    uint64_t cycles = 0;
+    bool arm = std::getenv("FASE_TEST_DUAL_IRQ") != nullptr;
+    while (!finished()) {
+        pulse = arm && all_user();
+        sim_nextcycle();
+        if (pulse) {
+            if (!all_machine()) std::abort();
+            arm = false;
+        }
+        ++cycles;
+    }
+    if (arm) std::abort();
+    std::printf("FASE disconnected after %llu cycles\n", (unsigned long long)cycles);
+}

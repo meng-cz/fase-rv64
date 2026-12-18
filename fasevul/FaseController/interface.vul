@@ -1,0 +1,14 @@
+PARAMETER(CORES, 1);
+PARAMETER(SV48, 0);
+PARAMETER(HARD_FP, 1);
+PARAMETER(PMP, 0);
+
+REQUEST(probe, dims=[CORES], RESP(bool) initialized, RESP(uint8_t) priv, RESP(bool) busy);
+REQUEST(control, dims=[CORES], ARG(bool) stop_fetch, ARG(bool) ext_itr, ARG(bool) flush);
+REQUEST(reg_read, dims=[CORES], ARG(bool) enable, ARG(uint8_t) index,
+        RESP(bool) done, RESP(uint64_t) value);
+REQUEST(reg_write, dims=[CORES], ARG(bool) enable, ARG(uint8_t) index,
+        ARG(uint64_t) value, RESP(bool) done);
+REQUEST(inject, dims=[CORES], ARG(bool) enable, ARG(uint32_t) inst,
+        ARG(bool) nowait, RESP(bool) accepted);
+QUERY(disconnected, bool);

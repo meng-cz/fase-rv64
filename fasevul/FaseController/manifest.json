@@ -1,0 +1,8 @@
+{
+  "format_version": 1,
+  "module": "FaseController",
+  "simulation": {
+    "source": "sim/FaseController.vul",
+    "files": ["sim/Controller.hpp", "sim/Controller.cpp", "sim/Transport.hpp", "sim/Transport.cpp"]
+  }
+}

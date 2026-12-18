@@ -124,6 +124,10 @@ cd build
 ./fase-rv64 serial -s /dev/ttyUSB0 -e ENV1=123 -e ENV2=abc -w example/helloworld.riscv
 ```
 
+## VUL 预制件联调
+
+从本项目根目录运行 `python3 -B fasevul/test/run.py lite` 检查双核系统，或运行 `python3 -B fasevul/test/run.py full` 增加单核、Sv48 和归档包测试。需要同一主项目下的 VUL 工具链和 rvcorevul 子项目。详见[接口与启动说明](fasevul/README.md)。
+
 
 ## 感谢
 

@@ -1,10 +1,19 @@
-# src 代码索引
+# FASE-RV64 代码索引
 
-本索引仅收录 FASE-RV64 子项目 `src/` 目录下的 C++ 源文件和头文件。
+本索引收录 `src/` 下的 runtime 和 `fasevul/` 下的 VUL 仿真预制件及联调工程。
 
 程序从 `main.cpp` 进入，在 `launch/launchv2.hpp` 中根据运行模式选择后端。`sim` 使用 `cpuv2/` 中的多核模拟器执行 `cpu/` 解码的 RV64 指令，`serial` 和 `uds` 分别通过串口和 Unix 域套接字连接目标端。
 
 三条路径共用 `CPUGroupInterface`。`sysv2/` 负责装载 ELF、管理地址空间和调度线程。`SMPSystemV2::run_sim()` 从后端取得事件，处理系统调用和缺页异常，再恢复目标程序执行。批量操作的帧格式见 `htp.hpp`，组帧和取回结果的逻辑见 `cpuv2/cpuinterface2.cpp`。
+
+## fasevul/
+
+- [manifest.json](fasevul/FaseController/manifest.json)、[header.uh](fasevul/FaseController/header.uh) 和 [interface.vul](fasevul/FaseController/interface.vul) 声明仿真包、公共类型范围和五个逐核事务组。
+- [FaseController.vul](fasevul/FaseController/sim/FaseController.vul) 每拍批量采样特权级和 busy，驱动取指控制、寄存器读写和指令注入，将已接收命令交给控制器确认。
+- [Controller.hpp](fasevul/FaseController/sim/Controller.hpp) 和 [Controller.cpp](fasevul/FaseController/sim/Controller.cpp) 保存每核运行状态、事件队列和待执行步骤。`step`、`accept` 推进事务，`dispatch` 展开 HTP 命令，`event` 生成陷阱返回值或处理命中的 futex 唤醒。
+- [Transport.hpp](fasevul/FaseController/sim/Transport.hpp) 和 [Transport.cpp](fasevul/FaseController/sim/Transport.cpp) 实现 `UDSocketAdapter` 的服务端，处理帧分片、批量传输和小端编解码。
+- [Top.vul](fasevul/test/Top.vul) 连接 rvcorevul 顺序核和一致性缓存，适配寄存器写回和 M 模式取指。[Main.utb](fasevul/test/Main.utb) 提供稀疏物理内存及同拍中断测试。
+- [build.py](fasevul/test/build.py) 暂存核心源码、配置核数和页表模式并构建仿真。[run.py](fasevul/test/run.py) 启动服务端，校验协议和 FASE runtime 的 RV64 工作负载。
 
 ## src/common.h
 

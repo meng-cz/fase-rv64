@@ -1,0 +1,50 @@
+#include "Controller.hpp"
+
+HELPER() {
+    fasevul::Controller engine;
+}
+
+REGISTER(started, bool);
+
+QUERY(disconnected, bool) {
+    return engine.disconnected();
+}
+
+TICK_IMPL() {
+    if (!started.get()) {
+        engine.start(CORES, SV48, HARD_FP, PMP);
+        started.setnext(true);
+    }
+
+    std::array<bool, CORES> initialized{}, busy{}, stop{}, irq{}, flush{};
+    std::array<uint8_t, CORES> priv{};
+    probe(initialized, priv, busy);
+    auto cmd = engine.step(initialized.data(), priv.data(), busy.data());
+    for (uint32_t i = 0; i < CORES; ++i) {
+        stop[i] = engine.stopped(i);
+        irq[i] = engine.interrupt(i);
+        flush[i] = engine.draining(i);
+    }
+    control(stop, irq, flush);
+
+    // VUL bulk transactions evaluate all lanes. Only the selected hart may act.
+    std::array<bool, CORES> enable{}, done{}, nowait{};
+    std::array<uint8_t, CORES> index{};
+    std::array<uint32_t, CORES> word{};
+    std::array<uint64_t, CORES> data{};
+    if (cmd.kind != fasevul::Kind::Idle) {
+        enable[cmd.hart] = true;
+        index[cmd.hart] = cmd.reg;
+        if (cmd.kind == fasevul::Kind::Read) {
+            reg_read(enable, index, done, data);
+        } else if (cmd.kind == fasevul::Kind::Write) {
+            data[cmd.hart] = cmd.value;
+            reg_write(enable, index, data, done);
+        } else {
+            word[cmd.hart] = uint32_t(cmd.value);
+            nowait[cmd.hart] = cmd.nowait;
+            inject(enable, word, nowait, done);
+        }
+        if (done[cmd.hart]) engine.accept(data[cmd.hart]);
+    }
+}
