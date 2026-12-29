@@ -1,6 +1,21 @@
-project(FaseRV64)
-
 cmake_minimum_required(VERSION 3.00)
+
+# Select the host compiler before project() enables C++, preserving CMake's cache.
+if(NOT CMAKE_CXX_COMPILER)
+    set(FASE_CXX "$ENV{VUL_CXX}")
+    if("${FASE_CXX}" STREQUAL "")
+        set(FASE_CXX clang++-18)
+    endif()
+    find_program(CMAKE_CXX_COMPILER NAMES "${FASE_CXX}" PATHS ENV PATH NO_DEFAULT_PATH)
+    if(NOT CMAKE_CXX_COMPILER)
+        message(FATAL_ERROR "Cannot find host compiler '${FASE_CXX}'. Set VUL_CXX to the path of clang++-18.")
+    elseif(NOT IS_ABSOLUTE "${CMAKE_CXX_COMPILER}")
+        # Resolve relative paths from the invocation directory before CMake changes directories.
+        get_filename_component(CMAKE_CXX_COMPILER "${CMAKE_CXX_COMPILER}" PROGRAM)
+    endif()
+endif()
+
+project(FaseRV64)
 
 if(NOT CMAKE_BUILD_TYPE)
         set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)

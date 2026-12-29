@@ -14,11 +14,17 @@
 ### 依赖：
 
 - Linux内核版本：**5.15.\*** *（不同的内核版本可能导致主机系统调用接口不同，详细的版本支持信息还需测试）*
-- 编译工具与内核头文件: **gcc, g++, cmake, linux-headers**
+- 宿主编译工具与内核头文件：**gcc, clang++-18, cmake, linux-headers**，需支持 C++20
 - RV交叉编译工具：**riscv64-linux-gnu-gcc**
 
 
 ### 编译：
+
+首次配置时，宿主模拟器默认从 `PATH` 查找 `clang++-18`，忽略环境变量 `CXX`。若安装在其他位置，请在配置前设置 `VUL_CXX`，例如 `export VUL_CXX="/opt/LLVM 18/bin/clang++"`。
+
+**`VUL_CXX` 仅用于指定 Clang++ 18 的路径，不应换用其他编译器或版本。** 请填写单个可执行文件的路径，建议使用绝对路径，可包含空格，请勿附加编译选项。未设置或留空时使用默认值。找不到指定的编译器时配置失败。
+
+CMake 优先采用显式指定的 `-DCMAKE_CXX_COMPILER` 或已有构建目录中缓存的编译器。修改 `VUL_CXX` 后请使用新的构建目录。RV64 示例仍由交叉编译器构建，可在配置前设置 `CROSS_COMPILE` 修改默认前缀 `riscv64-linux-gnu-`。
 
 ```bash
 mkdir build

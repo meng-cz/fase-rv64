@@ -1,5 +1,6 @@
 """Build a standalone sim-only FASE + rvcorevul test system."""
 import argparse
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -28,6 +29,11 @@ def build_tools():
 def build(cores, sv48, archive=False):
     if not 1 <= cores <= 128:
         raise ValueError("CORES must be in 1..128")
+    # Anchor relative compiler paths before the generators switch to the VUL root.
+    env = os.environ.copy()
+    compiler = env.get("VUL_CXX", "")
+    if "/" in compiler:
+        env["VUL_CXX"] = str(Path(compiler).absolute())
     dest = model(cores, sv48)
     dest.mkdir(parents=True, exist_ok=True)
     package = PACKAGE
@@ -48,12 +54,13 @@ def build(cores, sv48, archive=False):
         with (project / "header.uh").open("a") as header:
             header.write(f"\nCONFIG(FASE_HARTS, {cores});\nCONFIG(FASE_SV48, {int(sv48)});\n")
         args = ["-m", project / "Main.utb", "-c", package]
-        rtl = subprocess.run([VUL / "build/vulrtlgen", *args, "-o", dest / "rtl"], cwd=VUL,
+        rtl = subprocess.run([VUL / "build/vulrtlgen", *args, "-o", dest / "rtl"], cwd=VUL, env=env,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         if not rtl.returncode or "FaseController has no RTL implementation" not in rtl.stdout:
             raise RuntimeError(rtl.stdout)
-        subprocess.run([VUL / "build/vulsimgen", *args, "-o", dest / "sim", "-f"], cwd=VUL, check=True)
-    subprocess.run(["bash", dest / "sim/release.sh"], check=True)
+        subprocess.run([VUL / "build/vulsimgen", *args, "-o", dest / "sim", "-f"],
+                       cwd=VUL, env=env, check=True)
+    subprocess.run(["bash", dest / "sim/release.sh"], env=env, check=True)
     print("Built", dest / "sim/Main_O3", flush=True)
 
 
